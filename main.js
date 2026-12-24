@@ -1,11 +1,15 @@
 /* ==== LOADING ==== */
 const loader = document.querySelector(".loader-container");
-setTimeout(() => {
+/* leave as soon as the fonts are ready, 0.7s at most */
+Promise.race([
+  document.fonts ? document.fonts.ready : Promise.resolve(),
+  new Promise(resolve => setTimeout(resolve, 700)),
+]).then(() => {
   loader.classList.add("hidden");
   loader.addEventListener("transitionend", () => {
     loader.style.display = "none";
   }, { once: true });
-}, 1500);
+});
 
 /* ==== FOOTER YEAR ==== */
 document.getElementById("year").textContent = new Date().getFullYear();
@@ -93,9 +97,14 @@ document.addEventListener("mousemove", (e) => {
   mouseNY = (e.clientY / window.innerHeight - 0.5) * 2;
   glowTX = e.clientX;
   glowTY = e.clientY;
+  if (!animRunning) {
+    animRunning = true;
+    requestAnimationFrame(animLoop);
+  }
 });
 
-/* ==== ANIMATION LOOP ==== */
+/* ==== ANIMATION LOOP (runs only while something is still moving) ==== */
+let animRunning = true;
 function animLoop() {
   const s = 0.034;
   o1x += (mouseNX * 52 - o1x) * s;
@@ -113,7 +122,12 @@ function animLoop() {
   glowPY += (glowTY - glowPY) * 0.09;
   glow.style.transform = `translate(${glowPX - 350}px, ${glowPY - 350}px)`;
 
-  requestAnimationFrame(animLoop);
+  const left = Math.max(
+    Math.abs(mouseNX * 68 - o3x), Math.abs(mouseNY * -48 - o3y),
+    Math.abs(glowTX - glowPX), Math.abs(glowTY - glowPY)
+  );
+  if (left > 0.1) requestAnimationFrame(animLoop);
+  else animRunning = false;
 }
 animLoop();
 
@@ -124,7 +138,12 @@ document.querySelectorAll('a[href^="#"]').forEach(anchor => {
     const target = document.querySelector(id);
     if (target) {
       e.preventDefault();
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      /* the open menu folds away while we scroll, so leave its height out,
+         and stop just below the sticky header */
+      const menuHeight = anchor.closest("#mobileNav") ? mobileNav.offsetHeight - 2 : 0;
+      const headerSpace = document.querySelector(".hdr-card").offsetHeight + 32;
+      const top = target.getBoundingClientRect().top + window.scrollY - menuHeight - headerSpace;
+      window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
     }
   });
 });
